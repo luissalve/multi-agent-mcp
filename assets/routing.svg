@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 245" width="720" height="245" role="img" aria-labelledby="routing-title routing-desc">
+  <title id="routing-title">Routes through the MCP pipeline</title>
+  <desc id="routing-desc">Only research tasks run a simulated lookup. Both paths save a note on the MCP server before the writer reads it.</desc>
+  <rect width="720" height="245" rx="12" fill="#071e32"/>
+  <g fill="none" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M85 99V66H158 M350 66H382V123 M147 59L157 66L147 73 M375 99L382 109L389 99" stroke="#71d4c6"/>
+    <path d="M85 147V187H382V123 M375 147L382 137L389 147" stroke="#a1d6e5"/>
+    <path d="M382 123H428 M417 116L427 123L417 130 M551 123H591 M580 116L590 123L580 130" stroke="#ffc17e"/>
+  </g>
+  <rect x="25" y="96" width="120" height="54" rx="27" fill="#d3ecf2"/>
+  <rect x="161" y="41" width="189" height="50" rx="6" fill="#71d4c6"/>
+  <circle cx="382" cy="123" r="6" fill="#ffc17e"/>
+  <rect x="432" y="96" width="119" height="54" rx="6" stroke="#ffc17e" stroke-width="2" fill="#2b3035"/>
+  <rect x="594" y="96" width="105" height="54" rx="27" fill="#ffc17e"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="23" text-anchor="middle">
+    <g fill="#071e32" font-weight="bold">
+      <text x="85" y="131">Router</text>
+      <text x="255" y="74">Mock lookup</text>
+      <text x="646" y="131">Writer</text>
+    </g>
+    <text x="491" y="131" fill="#ffd39d" font-weight="bold">Notes</text>
+    <text x="255" y="30" font-size="21" fill="#91e6d9">Research</text>
+    <text x="238" y="173" font-size="21" fill="#d6edf7">Skip lookup</text>
+    <text x="238" y="220" font-size="21" fill="#b9dfe9">Direct or creative</text>
+    <text x="491" y="76" font-size="21" fill="#ffd39d">MCP</text>
+  </g>
+</svg>

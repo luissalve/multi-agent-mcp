@@ -1,112 +1,110 @@
-# multi-agent-mcp
+<img src="https://raw.githubusercontent.com/luissalve/luissalve/main/assets/miami.jpg" width="100%" alt="A sound wave merges into the Miami skyline, reflected in the water at night.">
 
-A router, a research agent and a writer agent in TypeScript that share work only through tools on a custom Model Context Protocol (MCP) server.
+<h1 align="center">Multi-Agent MCP</h1>
 
-By [Luis Monsalve](https://novaiflow.com). MIT licence.
+<p align="center">
+  <strong>A TypeScript pipeline for routing tasks and sharing notes</strong><br>
+  <a href="./src/orchestrator.ts">Orchestrator</a> &nbsp;·&nbsp;
+  <a href="./src/mcp-server.ts">MCP server</a> &nbsp;·&nbsp;
+  <a href="./tests/">Tests</a>
+</p>
 
-## Why this exists
+A support team asks for a draft reply. Should the writer start immediately or gather context first? The [router](./src/agents/router.ts) picks a route. The [orchestrator](./src/orchestrator.ts) decides which tools to call, and the [writer](./src/agents/writer.ts) reads the resulting notes through the Model Context Protocol (MCP).
 
-Multi-agent demos often connect agents with ad-hoc function calls, which makes every capability hard to reuse or govern.
-Here every capability is a tool on one MCP server, and agents reach it only through `mcp.callTool(...)`.
-The same server runs standalone over stdio, so any stdio MCP client can mount the tools the agents use.
+## Try it without an API key
 
-## How one request flows
+Use Node.js 20 or later and npm.
 
-This is the `research_heavy` path as `src/orchestrator.ts` runs it. Every Claude call is a plain `messages.create`; there is no model-driven tool loop yet.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as User
-    participant O as Orchestrator
-    participant R as Router agent
-    participant RS as Research agent
-    participant W as Writer agent
-    participant C as Claude Messages API
-    participant M as MCP server (stdio)
-
-    U->>O: npm run demo -- "task"
-    O->>M: spawn tsx src/mcp-server.ts and initialize
-    O->>R: classify(client, task)
-    R->>C: messages.create (routing prompt)
-    C-->>R: "research_heavy - needs current facts"
-    R-->>O: route and rationale via parseRouterReply()
-    alt route is research_heavy
-        O->>RS: research(client, mcp, task)
-        RS->>C: messages.create (write one search query)
-        C-->>RS: query
-        RS->>M: callTool web_lookup { query }
-        M-->>RS: stubbed result text
-        RS->>C: messages.create (distill 2 to 4 bullet points)
-        C-->>RS: note
-        RS->>M: callTool save_note { note }
-    else route is direct or creative
-        O->>M: callTool save_note { fixed "answered from general knowledge" note }
-    end
-    O->>W: write(client, mcp, task)
-    W->>M: callTool list_notes {}
-    M-->>W: saved notes
-    W->>C: messages.create (answer grounded only in the notes)
-    C-->>W: answer
-    W-->>O: answer
-    O-->>U: print the answer
-    O->>M: close
-```
-
-## Quickstart
-
-Requires Node 20 or later.
-
-```bash
-git clone https://github.com/luissalve/multi-agent-mcp
+```sh
+git clone https://github.com/luissalve/multi-agent-mcp.git
 cd multi-agent-mcp
-npm install
-
-npm test             # vitest run: offline, no API key needed
-npm run typecheck    # tsc --noEmit
-
-cp .env.example .env # then set ANTHROPIC_API_KEY in .env
-npm run demo -- "Summarize the tradeoffs of RAG vs long context for support bots"
-npm run mcp          # the MCP server on its own, over stdio
+npm ci
+npm test
+npm run typecheck
 ```
 
-`npm run demo` needs ANTHROPIC_API_KEY. MODEL is optional and defaults to `claude-sonnet-5`. `.env.example` also lists MCP_TRANSPORT, which no code reads yet (see the roadmap).
+The [offline tests](./tests/) check route selection, tool input validation, the server entry point and text handling. They use a fake model client and an in-memory MCP connection.
 
-## What to look at
+- [Router tests](./tests/router.test.ts) cover route selection and the handling of model replies.
+- [Server tests](./tests/mcp-server.test.ts) exercise the tools through an MCP client.
+- [Entry point tests](./tests/direct-run.test.ts) check when the server should start.
+- [Helper tests](./tests/orchestrator.test.ts) check route labels, redaction and text extraction.
 
-- [`src/mcp-server.ts`](src/mcp-server.ts): the entire tool boundary, with three tools, zod-validated arguments and one note store per server instance.
-- [`src/agents/research.ts`](src/agents/research.ts): the agent that crosses the MCP boundary. It runs a fixed single pass (plan, look up, distill, save), not a loop where Claude picks the tools.
-- [`tests/mcp-server.test.ts`](tests/mcp-server.test.ts): drives the real server through an in-memory MCP transport, so argument validation is tested end to end without a network.
+<details>
+<summary><strong>Save and read a note through MCP</strong></summary>
 
-## Design decisions
+Run this example in Bash from the repository root. It connects a client to the project's server in memory, so you can try the tools without starting a subprocess or configuring a model.
 
-- **Tools live only in the MCP server.** The research and writer agents call `mcp.callTool`, and the orchestrator adds one `save_note` call for non-research routes. No agent imports tool code.
-- **The router's free text is mapped to a closed set of routes.** `parseRouterReply` in `src/lib/pure.ts` takes the first route keyword before the separator and defaults to `direct`, so a noisy reply cannot produce an invalid route.
-- **Tool arguments are validated at the boundary.** The zod schemas in `src/lib/tool-schemas.ts` trim input, reject empty strings and cap length above what the agents can emit. The SDK rejects a bad call with an `isError` result before any handler runs, and clients see the bounds in `tools/list`.
-- **SDK clients are passed in, not created inside agents.** `classify(client, task)` and `research(client, mcp, task)` take their clients as parameters, so tests use a fake Anthropic client and an in-memory MCP transport instead of paid API calls.
-- **Control flow is linear and lives in one file.** The orchestrator only sequences the agents. The server writes its logs to stderr so they never corrupt the JSON-RPC stream on stdout.
+```sh
+node --import tsx --input-type=module <<'JS'
+import { Client } from "@modelcontextprotocol/sdk/client/index.js"
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
+import { buildServer } from "./src/mcp-server.ts"
 
-## Status & roadmap
+const [local, remote] = InMemoryTransport.createLinkedPair()
+const server = buildServer()
+const client = new Client({ name: "notebook", version: "1.0.0" })
 
-This is a v1 scaffold, not a hardened product. What runs today is the pipeline above, the stdio MCP server with validated arguments, and an offline test suite.
+await server.connect(remote)
+await client.connect(local)
+try {
+  await client.callTool({
+    name: "save_note",
+    arguments: { note: "Return window: 30 days." }
+  })
+  const result = await client.callTool({ name: "list_notes", arguments: {} })
+  console.log(result.content[0].text)
+} finally {
+  await client.close()
+  await server.close()
+}
+JS
+```
 
-Known limitations:
+The client prints `Return window: 30 days.` Each server instance keeps its own list of notes in memory.
 
-- `web_lookup` returns a stubbed string. No search provider is wired in.
-- Notes live in memory for the life of one server process.
-- Agents read tool results as text and do not yet check the `isError` flag.
-- `redactSecrets` exists in `src/lib/pure.ts` but nothing logs tool I/O through it yet.
+</details>
 
-Next commits, detailed in [CHANGELOG-PROPOSAL.md](CHANGELOG-PROPOSAL.md):
+## How a task moves through the system
 
-1. `test(router,mcp)`: route-selection tests and bounded tool argument validation. Done in this revision.
-2. `fix(mcp)`: start the server when run directly on Windows. Done in this revision.
-3. `fix(agents)`: fail loudly when an MCP tool call returns `isError`. Planned.
-4. `feat(research)`: let Claude choose MCP tools in a bounded tool-use loop. Planned.
-5. `feat(mcp)`: serve the same tools over Streamable HTTP when MCP_TRANSPORT is `http`. Planned. OAuth 2.1 for remote clients stays planned after that.
+<img src="./assets/routing.svg" width="100%" alt="The router sends research-heavy tasks through a simulated lookup. Direct and creative tasks skip it. Both paths save a note, which the writer reads before answering.">
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the component map.
+- **`research_heavy`** · The [research step](./src/agents/research.ts) asks the model for one query, calls `web_lookup`, then asks the model to summarize the result. The lookup returns simulated text, so the answer has no live web evidence.
+- **`direct` and `creative`** · The orchestrator skips the lookup and saves a short note identifying the route. Both paths use the same writer.
 
-## Licence
+The model classifies and writes. TypeScript controls the order of MCP calls. You can inspect the [route parser](./src/lib/pure.ts) separately from the [tool definitions](./src/mcp-server.ts).
 
-MIT. See [LICENSE](LICENSE).
+### The three tools
+
+| Tool | Behavior |
+| --- | --- |
+| `web_lookup` | Returns a simulated result for the supplied query. |
+| `save_note` | Appends one note to the list for this server instance. |
+| `list_notes` | Returns all notes held by this server instance. |
+
+The [input schemas](./src/lib/tool-schemas.ts) trim whitespace and reject empty strings. Queries can contain up to 1,000 characters and notes up to 8,000. The agents currently read tool responses as text without checking the MCP `isError` flag.
+
+## Run the full pipeline
+
+The demo sends the task to the Anthropic API and may incur charges. Use a sample prompt and a model available to your account.
+
+1. Copy [`.env.example`](./.env.example) to `.env`. Set `ANTHROPIC_API_KEY` and choose a supported model ID for `MODEL`. Keep the file local.
+2. Run the demo from the repository root.
+
+```sh
+npm run demo -- "Draft a short reply confirming a support request."
+```
+
+The demo prints the route, the router’s explanation and the final answer. It launches its own MCP server over standard input and output. To run just the server, use `npm run mcp` from the same environment. The standalone server needs no model key.
+
+The current transport is `stdio`. Setting `MCP_TRANSPORT` has no effect. [Architecture notes](./ARCHITECTURE.md) describe a possible remote deployment with HTTP and OAuth.
+
+See the [development plan](./CHANGELOG-PROPOSAL.md) for the proposed changes to error handling and tool selection.
+
+## Related project
+
+[AI Engineering Cookbook](https://github.com/luissalve/ai-engineering-cookbook) includes a smaller MCP server with one validated tool and an evaluation loop you can run offline.
+
+---
+
+[**Luis Monsalve**](https://github.com/luissalve) &nbsp;·&nbsp; [LinkedIn](https://www.linkedin.com/in/luissalve/) &nbsp;·&nbsp; [NovAIFlow](https://novaiflow.com/) &nbsp;·&nbsp; [MIT License](./LICENSE)
