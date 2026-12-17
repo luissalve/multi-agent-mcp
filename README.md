@@ -6,7 +6,7 @@
   <strong>A TypeScript pipeline for routing tasks and sharing notes</strong><br>
   <a href="./src/orchestrator.ts">Orchestrator</a> &nbsp;·&nbsp;
   <a href="./src/mcp-server.ts">MCP server</a> &nbsp;·&nbsp;
-  <a href="./tests/orchestrator.test.ts">Tests</a>
+  <a href="./tests/">Tests</a>
 </p>
 
 A support team asks for a draft reply. Should the writer start immediately or gather context first? The [router](./src/agents/router.ts) picks a route. The [orchestrator](./src/orchestrator.ts) decides which tools to call, and the [writer](./src/agents/writer.ts) reads the resulting notes through the Model Context Protocol (MCP).
@@ -18,12 +18,17 @@ Use Node.js 20 or later and npm.
 ```sh
 git clone https://github.com/luissalve/multi-agent-mcp.git
 cd multi-agent-mcp
-npm install
+npm ci
 npm test
 npm run typecheck
 ```
 
-The [eight tests](./tests/orchestrator.test.ts) exercise route selection, text redaction and extraction of text from MCP responses. They run locally without calling a model.
+The [offline tests](./tests/) check route selection, tool input validation, the server entry point and text handling. They use a fake model client and an in-memory MCP connection.
+
+- [Router tests](./tests/router.test.ts) cover route selection and the handling of model replies.
+- [Server tests](./tests/mcp-server.test.ts) exercise the tools through an MCP client.
+- [Entry point tests](./tests/direct-run.test.ts) check when the server should start.
+- [Helper tests](./tests/orchestrator.test.ts) check route labels, redaction and text extraction.
 
 <details>
 <summary><strong>Save and read a note through MCP</strong></summary>
@@ -47,7 +52,7 @@ try {
     name: "save_note",
     arguments: { note: "Return window: 30 days." }
   })
-  const result = await client.callTool({ name: "list_notes" })
+  const result = await client.callTool({ name: "list_notes", arguments: {} })
   console.log(result.content[0].text)
 } finally {
   await client.close()
@@ -56,7 +61,7 @@ try {
 JS
 ```
 
-The client prints `Return window: 30 days.` The note disappears when this Node.js process ends.
+The client prints `Return window: 30 days.` Each server instance keeps its own list of notes in memory.
 
 </details>
 
@@ -74,16 +79,17 @@ The model classifies and writes. TypeScript controls the order of MCP calls. You
 | Tool | Behavior |
 | --- | --- |
 | `web_lookup` | Returns a simulated result for the supplied query. |
-| `save_note` | Appends one note to a list in server memory. |
-| `list_notes` | Returns all notes held by that server process. |
+| `save_note` | Appends one note to the list for this server instance. |
+| `list_notes` | Returns all notes held by this server instance. |
+
+The [input schemas](./src/lib/tool-schemas.ts) trim whitespace and reject empty strings. Queries can contain up to 1,000 characters and notes up to 8,000. The agents currently read tool responses as text without checking the MCP `isError` flag.
 
 ## Run the full pipeline
 
 The demo sends the task to the Anthropic API and may incur charges. Use a sample prompt and a model available to your account.
 
-1. On Linux, macOS or WSL, use a checkout path without spaces. The current server entry point relies on a file URL comparison that fails on native Windows.
-2. Copy [`.env.example`](./.env.example) to `.env`. Set `ANTHROPIC_API_KEY` and choose a supported model ID for `MODEL`. Keep the file local.
-3. Run the demo from the repository root.
+1. Copy [`.env.example`](./.env.example) to `.env`. Set `ANTHROPIC_API_KEY` and choose a supported model ID for `MODEL`. Keep the file local.
+2. Run the demo from the repository root.
 
 ```sh
 npm run demo -- "Draft a short reply confirming a support request."
@@ -92,6 +98,8 @@ npm run demo -- "Draft a short reply confirming a support request."
 The demo prints the route, the router’s explanation and the final answer. It launches its own MCP server over standard input and output. To run just the server, use `npm run mcp` from the same environment. The standalone server needs no model key.
 
 The current transport is `stdio`. Setting `MCP_TRANSPORT` has no effect. [Architecture notes](./ARCHITECTURE.md) describe a possible remote deployment with HTTP and OAuth.
+
+See the [development plan](./CHANGELOG-PROPOSAL.md) for the proposed changes to error handling and tool selection.
 
 ## Related project
 
