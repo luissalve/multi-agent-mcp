@@ -25,3 +25,5 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test -- --coverage --maxWorkers=4
+      - run: node --check docs/ui.mjs
+      - run: node --import tsx --test --experimental-test-coverage demo-tests/route-check.mjs

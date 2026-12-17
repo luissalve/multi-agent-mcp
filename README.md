@@ -4,6 +4,7 @@
 
 <p align="center">
   <strong>A TypeScript pipeline for routing tasks and sharing notes</strong><br>
+  <a href="https://luissalve.github.io/multi-agent-mcp/">Try the interactive demo</a> &nbsp;·&nbsp;
   <a href="./src/orchestrator.ts">Orchestrator</a> &nbsp;·&nbsp;
   <a href="./src/mcp-server.ts">MCP server</a> &nbsp;·&nbsp;
   <a href="./tests/">Tests</a>
@@ -11,7 +12,17 @@
 
 A support team asks for a draft reply. Should the writer start immediately or gather context first? The [router](./src/agents/router.ts) picks a route. The [orchestrator](./src/orchestrator.ts) decides which tools to call, and the [writer](./src/agents/writer.ts) reads the resulting notes through the Model Context Protocol (MCP).
 
-## Try it without an API key
+## [Follow a request in your browser](https://luissalve.github.io/multi-agent-mcp/)
+
+[![A route map connects the router to a simulated lookup, the MCP notebook and the writer.](./docs/preview.png)](https://luissalve.github.io/multi-agent-mcp/)
+
+1. Choose **Research** and select **Run pipeline**. Click a step to pause and inspect its input, output and saved notes.
+2. Change the simulated router reply to `direct — needs research`. Run it again. The leading label wins, so the lookup disappears from the trace.
+3. Select **Writer** to compare the prompt with the note the writer received.
+
+The [browser simulation](./docs/route.mjs) runs locally with editable sample replies and fixed drafts. It makes no model calls and opens no MCP connection. [Parity tests](./demo-tests/route-check.mjs) compare the browser parser with TypeScript and replay the tool calls against the repository's MCP server in memory.
+
+## Test locally without an API key
 
 Use Node.js 20 or later and npm.
 
@@ -21,6 +32,7 @@ cd multi-agent-mcp
 npm ci
 npm test
 npm run typecheck
+node --import tsx --test demo-tests/route-check.mjs
 ```
 
 The [offline tests](./tests/) check route selection, tool input validation, the server entry point and text handling. They use a fake model client and an in-memory MCP connection.
@@ -86,7 +98,7 @@ The [input schemas](./src/lib/tool-schemas.ts) trim whitespace and reject empty 
 
 ## Run the full pipeline
 
-The demo sends the task to the Anthropic API and may incur charges. Use a sample prompt and a model available to your account.
+The command-line demo sends the task to the Anthropic API and may incur charges. Use a sample prompt and a model available to your account.
 
 1. Copy [`.env.example`](./.env.example) to `.env`. Set `ANTHROPIC_API_KEY` and choose a supported model ID for `MODEL`. Keep the file local.
 2. Run the demo from the repository root.
