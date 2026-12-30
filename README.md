@@ -10,7 +10,7 @@
   <a href="./tests/">Tests</a>
 </p>
 
-A support team asks for a draft reply. Should the writer start immediately or gather context first? The [router](./src/agents/router.ts) picks a route. The [orchestrator](./src/orchestrator.ts) decides which tools to call, and the [writer](./src/agents/writer.ts) reads the resulting notes through the Model Context Protocol (MCP).
+This TypeScript pipeline separates agent routing from tool execution. The [router](./src/agents/router.ts) proposes a path, the [orchestrator](./src/orchestrator.ts) controls tool calls and the [writer](./src/agents/writer.ts) reads shared notes through the Model Context Protocol (MCP).
 
 ## [Follow a request in your browser](https://luissalve.github.io/multi-agent-mcp/)
 
