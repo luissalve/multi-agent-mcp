@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/luissalve/luissalve/main/assets/miami.jpg" width="100%" alt="A sound wave merges into the Miami skyline, reflected in the water at night.">
+<a href="https://luissalve.github.io/multi-agent-mcp/"><img src="./assets/cover.png" width="100%" alt="Multi-Agent MCP"></a>
 
 <h1 align="center">Multi-Agent MCP</h1>
 
